@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../widgets/map_view.dart';
 
 /// Displays the full details of a single field report and lets a volunteer
 /// accept (claim) it.  A Google Map with a red marker is shown at the top so
 /// the volunteer can immediately see where the report was made.
-class TaskDetailScreen extends StatelessWidget {
+///
+/// Fix #5: The accept button now actually writes `status = 'in-progress'`
+/// to Firestore instead of being a mocked print statement.
+class TaskDetailScreen extends StatefulWidget {
   final Map<String, dynamic> taskData;
   final String taskId;
 
@@ -14,11 +18,18 @@ class TaskDetailScreen extends StatelessWidget {
     required this.taskId,
   }) : super(key: key);
 
+  @override
+  State<TaskDetailScreen> createState() => _TaskDetailScreenState();
+}
+
+class _TaskDetailScreenState extends State<TaskDetailScreen> {
+  bool _isAccepting = false;
+
   // ── helpers ────────────────────────────────────────────────────────────────
 
   /// Tries to parse lat/lng from the Firestore map. Returns null when missing.
   (double lat, double lng)? _parseLocation() {
-    final loc = taskData['location'];
+    final loc = widget.taskData['location'];
     if (loc == null) return null;
     final lat = (loc['lat'] as num?)?.toDouble();
     final lng = (loc['lng'] as num?)?.toDouble();
@@ -32,12 +43,44 @@ class TaskDetailScreen extends StatelessWidget {
     return Colors.green;
   }
 
+  /// Writes `status = 'in-progress'` to the Firestore `needs` collection,
+  /// then pops back to the volunteer dashboard.
+  Future<void> _acceptTask() async {
+    setState(() => _isAccepting = true);
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('needs')
+          .doc(widget.taskId)
+          .update({'status': 'in-progress'});
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Task accepted! Status updated to In-Progress.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+      Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to accept task: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isAccepting = false);
+    }
+  }
+
   // ── build ──────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
     final location = _parseLocation();
-    final urgency = (taskData['urgency'] as num?)?.toInt() ?? 0;
+    final urgency = (widget.taskData['urgency'] as num?)?.toInt() ?? 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -87,7 +130,7 @@ class TaskDetailScreen extends StatelessWidget {
 
             // ── Details section ──────────────────────────────────────────────
             Text(
-              taskData['category'] ?? 'Unknown',
+              widget.taskData['category'] ?? 'Unknown',
               style: const TextStyle(
                 fontSize: 26,
                 fontWeight: FontWeight.bold,
@@ -117,7 +160,7 @@ class TaskDetailScreen extends StatelessWidget {
                 const Icon(Icons.info_outline, color: Colors.blueAccent),
                 const SizedBox(width: 6),
                 Text(
-                  'Status: ${taskData['status'] ?? 'unknown'}',
+                  'Status: ${widget.taskData['status'] ?? 'unknown'}',
                   style: const TextStyle(fontSize: 18),
                 ),
               ],
@@ -129,24 +172,21 @@ class TaskDetailScreen extends StatelessWidget {
               width: double.infinity,
               height: 52,
               child: ElevatedButton.icon(
-                icon: const Icon(Icons.check_circle_outline),
-                label: const Text(
-                  'Accept Task',
-                  style: TextStyle(fontSize: 18),
+                icon: _isAccepting
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.check_circle_outline),
+                label: Text(
+                  _isAccepting ? 'Accepting...' : 'Accept Task',
+                  style: const TextStyle(fontSize: 18),
                 ),
-                onPressed: () async {
-                  // TODO: Update Firestore status to 'in-progress' here.
-                  print('Mock accepted task: $taskId');
-
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Task Assigned Successfully (Mocked)!'),
-                      ),
-                    );
-                    Navigator.pop(context);
-                  }
-                },
+                onPressed: _isAccepting ? null : _acceptTask,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.blueAccent,
                   foregroundColor: Colors.white,

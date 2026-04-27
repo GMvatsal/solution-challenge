@@ -2,3 +2,4 @@ fastapi
 firebase-admin
 google-cloud-vision
 uvicorn
+python-multipart

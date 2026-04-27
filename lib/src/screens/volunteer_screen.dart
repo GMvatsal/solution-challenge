@@ -19,7 +19,7 @@ class VolunteerScreen extends StatelessWidget {
           'category': 'Medical Help',
           'urgency': 10,
           'status': 'pending',
-          'location': null
+          'location': {'lat': 37.425, 'lng': -122.086}
         }
       ];
       await Future.delayed(Duration(seconds: 3));

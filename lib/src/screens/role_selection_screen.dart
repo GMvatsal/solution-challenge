@@ -1,10 +1,6 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import '../services/auth_service.dart';
 
-/// Gateway screen: requires authentication before the user can pick a role.
-/// Shows a sign-in prompt when the user is unauthenticated, then reveals
-/// the Admin / Volunteer buttons after a successful sign-in.
+/// Gateway screen: A simple continue page to pick a role.
 class RoleSelectionScreen extends StatefulWidget {
   const RoleSelectionScreen({Key? key}) : super(key: key);
 
@@ -13,123 +9,86 @@ class RoleSelectionScreen extends StatefulWidget {
 }
 
 class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
-  bool _isLoading = false;
-
-  /// Triggers sign-in and rebuilds when auth state changes.
-  Future<void> _handleSignIn() async {
-    setState(() => _isLoading = true);
-    try {
-      await AuthService.signInWithGoogleOrAnonymous();
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Sign-in failed: $e')),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _handleSignOut() async {
-    await AuthService.signOut();
-  }
+  bool _isContinued = false;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: const Text('Select Your Role'),
+        title: _isContinued ? const Text('Select Your Role') : null,
         centerTitle: true,
-        actions: [
-          // Show sign-out button once authenticated
-          StreamBuilder<User?>(
-            stream: AuthService.authStateChanges,
-            builder: (context, snapshot) {
-              if (snapshot.data != null) {
-                return IconButton(
-                  icon: const Icon(Icons.logout),
-                  tooltip: 'Sign out',
-                  onPressed: _handleSignOut,
-                );
-              }
-              return const SizedBox.shrink();
-            },
-          ),
-        ],
+        backgroundColor: Colors.transparent,
+        elevation: 0,
       ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: StreamBuilder<User?>(
-            stream: AuthService.authStateChanges,
-            builder: (context, snapshot) {
-              final user = snapshot.data;
+      body: AnimatedContainer(
+        duration: const Duration(milliseconds: 700),
+        curve: Curves.easeInOut,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: _isContinued ? Alignment.topRight : Alignment.topLeft,
+            end: _isContinued ? Alignment.bottomLeft : Alignment.bottomRight,
+            colors: _isContinued
+                ? [const Color(0xFF0E0E0E), const Color(0xFF00455C)] // Celestial Cyan tint
+                : [const Color(0xFF0E0E0E), const Color(0xFF430062)], // Celestial Purple tint
+          ),
+        ),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
 
-              return Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Welcome to Google Solution Challenge 2026',
-                    style: Theme.of(context).textTheme.headlineSmall,
+                if (!_isContinued) ...[
+                  // ── Initial State (Login) ────────────────────────────────────
+                  const Text(
+                    'Please continue to select your role.',
                     textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 16, color: Colors.white70),
                   ),
-                  const SizedBox(height: 48),
-
-                  if (user == null) ...[
-                    // ── Not signed in ────────────────────────────────────
-                    const Text(
-                      'Please sign in to continue.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 16, color: Colors.grey),
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      textStyle: const TextStyle(fontSize: 16),
                     ),
-                    const SizedBox(height: 24),
-                    _isLoading
-                        ? const Center(child: CircularProgressIndicator())
-                        : ElevatedButton.icon(
-                            icon: const Icon(Icons.login),
-                            label: const Text('Sign in with Google'),
-                            style: ElevatedButton.styleFrom(
-                              padding:
-                                  const EdgeInsets.symmetric(vertical: 16),
-                              textStyle: const TextStyle(fontSize: 16),
-                            ),
-                            onPressed: _handleSignIn,
-                          ),
-                  ] else ...[
-                    // ── Signed in — show role buttons ─────────────────────
-                    Text(
-                      user.isAnonymous
-                          ? 'Signed in anonymously'
-                          : 'Signed in as ${user.displayName ?? user.email ?? "User"}',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.grey),
+                    onPressed: () {
+                      setState(() {
+                        _isContinued = true;
+                      });
+                    },
+                    child: const Text('Continue'),
+                  ),
+                ] else ...[
+                  // ── Continued — show role buttons ─────────────────────
+                  const Text(
+                    'Select your role',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white70, fontSize: 16),
+                  ),
+                  const SizedBox(height: 32),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 20),
+                      textStyle: const TextStyle(fontSize: 18),
                     ),
-                    const SizedBox(height: 32),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 20),
-                        textStyle: const TextStyle(fontSize: 18),
-                      ),
-                      onPressed: () =>
-                          Navigator.pushNamed(context, '/admin'),
-                      child: const Text('I am an Admin'),
+                    onPressed: () => Navigator.pushNamed(context, '/admin'),
+                    child: const Text('I am an Admin'),
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 20),
+                      textStyle: const TextStyle(fontSize: 18),
                     ),
-                    const SizedBox(height: 24),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 20),
-                        textStyle: const TextStyle(fontSize: 18),
-                      ),
-                      onPressed: () =>
-                          Navigator.pushNamed(context, '/volunteer'),
-                      child: const Text('I am a Volunteer'),
-                    ),
-                  ],
+                    onPressed: () => Navigator.pushNamed(context, '/volunteer'),
+                    child: const Text('I am a Volunteer'),
+                  ),
                 ],
-              );
-            },
+              ],
+            ),
           ),
         ),
       ),
