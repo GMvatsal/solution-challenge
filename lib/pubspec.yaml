@@ -1,0 +1,21 @@
+name: gohack_app
+description: Google Solution Challenge 2026 Flutter Frontend.
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  image_picker: ^1.1.2
+  http: ^1.2.1
+  firebase_auth: ^4.17.8
+  google_sign_in: ^6.2.1
+  firebase_core: ^2.24.2
+  cloud_firestore: ^4.13.6
+  google_maps_flutter: ^2.6.0
+  geolocator: ^11.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
